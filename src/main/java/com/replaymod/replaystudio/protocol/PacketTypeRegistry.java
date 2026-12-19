@@ -56,6 +56,7 @@ public class PacketTypeRegistry {
 
     static {
         CustomViaManager.initialize();
+        ExtraProtocolVersions.init();
         for (ProtocolVersion version : ProtocolVersion.getProtocols()) {
             EnumMap<State, PacketTypeRegistry> forState = new EnumMap<>(State.class);
             for (State state : State.values()) {
@@ -79,6 +80,23 @@ public class PacketTypeRegistry {
     private PacketTypeRegistry(ProtocolVersion version, State state) {
         this.version = version;
         this.state = state;
+
+        if (version == ExtraProtocolVersions.v26_4) {
+            // No ViaVersion protocol for 26.4 yet. Its clientbound packets are the ones of 26.3, except for
+            // new packets appended to the LOGIN and CONFIGURATION lists, and Add Entity Motion inserted at id 2
+            // of the PLAY list (which shifts all later PLAY ids by one).
+            PacketTypeRegistry base = PacketTypeRegistry.get(ProtocolVersion.v26_3, state);
+            for (Map.Entry<PacketType, Integer> entry : base.idForType.entrySet()) {
+                int id = entry.getValue();
+                if (state == State.PLAY && id >= 2) {
+                    id++;
+                }
+                typeForId.put(id, entry.getKey());
+                idForType.put(entry.getKey(), id);
+            }
+            this.unknown = base.unknown;
+            return;
+        }
 
         PacketType unknown = null;
         packets: for (PacketType packetType : PacketType.values()) {

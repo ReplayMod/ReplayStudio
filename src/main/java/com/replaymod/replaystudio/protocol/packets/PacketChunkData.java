@@ -26,6 +26,7 @@ import com.github.steveice10.packetlib.io.stream.StreamNetInput;
 import com.github.steveice10.packetlib.io.stream.StreamNetOutput;
 import com.replaymod.replaystudio.lib.viaversion.api.minecraft.chunks.PaletteType;
 import com.replaymod.replaystudio.lib.viaversion.api.protocol.version.ProtocolVersion;
+import com.replaymod.replaystudio.protocol.ExtraProtocolVersions;
 import com.replaymod.replaystudio.protocol.Packet;
 import com.replaymod.replaystudio.protocol.PacketType;
 import com.replaymod.replaystudio.protocol.PacketTypeRegistry;
@@ -783,7 +784,7 @@ public class PacketChunkData {
             this.states = new ArrayList<>();
             this.states.add(0);
 
-            this.storage = FlexibleStorage.empty(registry, bitsPerEntry, type.size());
+            this.storage = FlexibleStorage.empty(registry, bitsPerEntry, size());
         }
 
         // 1.7-1.8
@@ -800,7 +801,7 @@ public class PacketChunkData {
             this.bitsPerEntry = in.readUnsignedByte();
             this.states = new ArrayList<>();
             int stateCount;
-            if (this.bitsPerEntry > type.highestBitsPerValue() && packet.atLeast(ProtocolVersion.v1_13)) {
+            if (this.bitsPerEntry > highestBitsPerValue() && packet.atLeast(ProtocolVersion.v1_13)) {
                 stateCount = 0;
             } else if (this.bitsPerEntry == 0 && packet.atLeast(ProtocolVersion.v1_18)) {
                 stateCount = 1;
@@ -813,11 +814,11 @@ public class PacketChunkData {
 
             long[] data;
             if (packet.atLeast(ProtocolVersion.v1_21_5)) {
-                data = in.readLongs(PaddedFlexibleStorage.longsForEntries(bitsPerEntry, type.size()));
+                data = in.readLongs(PaddedFlexibleStorage.longsForEntries(bitsPerEntry, size()));
             } else {
                 data = in.readLongs(in.readVarInt());
             }
-            this.storage = FlexibleStorage.from(registry, bitsPerEntry, type.size(), data);
+            this.storage = FlexibleStorage.from(registry, bitsPerEntry, size(), data);
         }
 
         // 1.9+
@@ -825,7 +826,7 @@ public class PacketChunkData {
             out.writeByte(this.bitsPerEntry);
             if (this.bitsPerEntry == 0 && packet.atLeast(ProtocolVersion.v1_18)) {
                 out.writeVarInt(this.states.get(0));
-            } else if (this.bitsPerEntry <= type.highestBitsPerValue() || !packet.atLeast(ProtocolVersion.v1_13)) {
+            } else if (this.bitsPerEntry <= highestBitsPerValue() || !packet.atLeast(ProtocolVersion.v1_13)) {
                 out.writeVarInt(this.states.size());
                 for (Integer state : this.states) {
                     out.writeVarInt(state);
@@ -838,8 +839,21 @@ public class PacketChunkData {
             out.writeLongs(storage.data);
         }
 
+        // 26.4+: biomes are stored per block (16x16x16) instead of per 4x4x4 cell
+        private boolean perBlockBiomes() {
+            return this.type == PaletteType.BIOMES && this.registry.atLeast(ExtraProtocolVersions.v26_4);
+        }
+
+        private int size() {
+            return perBlockBiomes() ? 4096 : this.type.size();
+        }
+
+        private int highestBitsPerValue() {
+            return perBlockBiomes() ? 8 : this.type.highestBitsPerValue();
+        }
+
         private int index(int x, int y, int z) {
-            if (this.type == PaletteType.BIOMES) {
+            if (this.type == PaletteType.BIOMES && !perBlockBiomes()) {
                 return y << 4 | z << 2 | x;
             } else {
                 return y << 8 | z << 4 | x;
@@ -854,21 +868,21 @@ public class PacketChunkData {
                 return this.states.get(0);
             }
             int id = this.storage.get(index(x, y, z));
-            return this.bitsPerEntry <= type.highestBitsPerValue() ? (id >= 0 && id < this.states.size() ? this.states.get(id) : 0) : id;
+            return this.bitsPerEntry <= highestBitsPerValue() ? (id >= 0 && id < this.states.size() ? this.states.get(id) : 0) : id;
         }
 
         /**
          * Only 1.8+
          */
         public void set(int x, int y, int z, int state) {
-            int id = this.bitsPerEntry <= type.highestBitsPerValue() ? this.states.indexOf(state) : state;
+            int id = this.bitsPerEntry <= highestBitsPerValue() ? this.states.indexOf(state) : state;
             if(id == -1) {
                 this.states.add(state);
                 if(this.states.size() > 1 << this.bitsPerEntry) {
                     this.bitsPerEntry++;
 
                     List<Integer> oldStates = this.states;
-                    if(this.bitsPerEntry > type.highestBitsPerValue()) {
+                    if(this.bitsPerEntry > highestBitsPerValue()) {
                         oldStates = new ArrayList<Integer>(this.states);
                         this.states.clear();
                         // These match the size of the vanilla global palette and may be incorrect when it comes to
@@ -902,7 +916,7 @@ public class PacketChunkData {
                     }
                 }
 
-                id = this.bitsPerEntry <= type.highestBitsPerValue() ? this.states.indexOf(state) : state;
+                id = this.bitsPerEntry <= highestBitsPerValue() ? this.states.indexOf(state) : state;
             }
 
             if (this.bitsPerEntry == 0) {
@@ -917,7 +931,7 @@ public class PacketChunkData {
                 countDelta--;
             }
 
-            if (this.bitsPerEntry > type.highestBitsPerValue() && id > this.storage.maxEntryValue) {
+            if (this.bitsPerEntry > highestBitsPerValue() && id > this.storage.maxEntryValue) {
                 // Workaround for us not knowing the size of the global palette. See the two comment blocks above.
                 // Determine how many bits we need per entry to fit this id
                 this.bitsPerEntry = 32 - Integer.numberOfLeadingZeros(id);

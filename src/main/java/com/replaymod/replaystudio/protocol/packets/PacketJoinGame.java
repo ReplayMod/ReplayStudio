@@ -19,6 +19,7 @@
 package com.replaymod.replaystudio.protocol.packets;
 
 import com.github.steveice10.opennbt.tag.builtin.CompoundTag;
+import com.replaymod.replaystudio.protocol.ExtraProtocolVersions;
 import com.replaymod.replaystudio.protocol.Packet;
 import com.replaymod.replaystudio.lib.viaversion.api.protocol.version.ProtocolVersion;
 import com.replaymod.replaystudio.protocol.PacketType;
@@ -172,7 +173,9 @@ public class PacketJoinGame {
                 this.dimensionType = DimensionType.fromRegistry(this.registries, in.readString());
             }
             this.dimension = in.readString();
-            this.seed = in.readLong();
+            if (packet.olderThan(ExtraProtocolVersions.v26_4)) {
+                this.seed = in.readLong();
+            }
             if (packet.atLeast(ProtocolVersion.v26_3)) {
                 this.gameMode = in.readVarInt();
             } else {
@@ -181,7 +184,9 @@ public class PacketJoinGame {
             this.prevGameMode = in.readOptionalVarInt();
         }
         if (packet.atLeast(ProtocolVersion.v1_16)) {
-            this.debugWorld = in.readBoolean();
+            if (packet.olderThan(ExtraProtocolVersions.v26_4)) {
+                this.debugWorld = in.readBoolean();
+            }
             this.flatWorld = in.readBoolean();
         }
         if (packet.atLeast(ProtocolVersion.v1_19)) {
@@ -285,7 +290,9 @@ public class PacketJoinGame {
                 out.writeString(this.dimensionType.getName());
             }
             out.writeString(this.dimension);
-            out.writeLong(this.seed);
+            if (packet.olderThan(ExtraProtocolVersions.v26_4)) {
+                out.writeLong(this.seed);
+            }
             if (packet.atLeast(ProtocolVersion.v26_3)) {
                 out.writeVarInt(this.gameMode);
             } else {
@@ -294,7 +301,9 @@ public class PacketJoinGame {
             out.writeOptionalVarInt(this.prevGameMode);
         }
         if (packet.atLeast(ProtocolVersion.v1_16)) {
-            out.writeBoolean(this.debugWorld);
+            if (packet.olderThan(ExtraProtocolVersions.v26_4)) {
+                out.writeBoolean(this.debugWorld);
+            }
             out.writeBoolean(this.flatWorld);
         }
         if (packet.atLeast(ProtocolVersion.v1_19)) {
