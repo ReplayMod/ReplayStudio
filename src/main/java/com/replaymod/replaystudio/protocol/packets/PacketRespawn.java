@@ -20,6 +20,7 @@ package com.replaymod.replaystudio.protocol.packets;
 
 import com.github.steveice10.opennbt.tag.builtin.CompoundTag;
 import com.replaymod.replaystudio.lib.viaversion.api.protocol.version.ProtocolVersion;
+import com.replaymod.replaystudio.protocol.ExtraProtocolVersions;
 import com.replaymod.replaystudio.protocol.Packet;
 import com.replaymod.replaystudio.protocol.PacketType;
 import com.replaymod.replaystudio.protocol.PacketTypeRegistry;
@@ -68,7 +69,7 @@ public class PacketRespawn {
         } else {
             this.dimension = String.valueOf(in.readInt());
         }
-        if (packet.atLeast(ProtocolVersion.v1_15)) {
+        if (packet.atLeast(ProtocolVersion.v1_15) && packet.olderThan(ExtraProtocolVersions.v26_4)) {
             this.seed = in.readLong();
         }
         if (packet.olderThan(ProtocolVersion.v1_14)) {
@@ -83,7 +84,9 @@ public class PacketRespawn {
             this.prevGameMode = in.readOptionalVarInt();
         }
         if (packet.atLeast(ProtocolVersion.v1_16)) {
-            this.debugWorld = in.readBoolean();
+            if (packet.olderThan(ExtraProtocolVersions.v26_4)) {
+                this.debugWorld = in.readBoolean();
+            }
             this.flatWorld = in.readBoolean();
             if (packet.atLeast(ProtocolVersion.v1_20_2)) {
                 // Now at the end of the packet
@@ -138,7 +141,7 @@ public class PacketRespawn {
         } else {
             out.writeInt(Integer.parseInt(this.dimension));
         }
-        if (packet.atLeast(ProtocolVersion.v1_15)) {
+        if (packet.atLeast(ProtocolVersion.v1_15) && packet.olderThan(ExtraProtocolVersions.v26_4)) {
             out.writeLong(this.seed);
         }
         if (packet.olderThan(ProtocolVersion.v1_14)) {
@@ -151,7 +154,9 @@ public class PacketRespawn {
         }
         if (packet.atLeast(ProtocolVersion.v1_16)) {
             out.writeOptionalVarInt(this.prevGameMode);
-            out.writeBoolean(this.debugWorld);
+            if (packet.olderThan(ExtraProtocolVersions.v26_4)) {
+                out.writeBoolean(this.debugWorld);
+            }
             out.writeBoolean(this.flatWorld);
             if (packet.atLeast(ProtocolVersion.v1_20_2)) {
                 // Now at the end of the packet

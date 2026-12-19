@@ -18,6 +18,7 @@
  */
 package com.replaymod.replaystudio.protocol.packets;
 
+import com.replaymod.replaystudio.protocol.ExtraProtocolVersions;
 import com.replaymod.replaystudio.protocol.Packet;
 import com.replaymod.replaystudio.protocol.PacketType;
 import com.replaymod.replaystudio.protocol.PacketTypeRegistry;
@@ -64,6 +65,8 @@ public class PacketLoginSuccess {
             if (packet.atLeast(ProtocolVersion.v26_2)) {
                 sessionId = in.readUUID();
             }
+            // 26.4+: a trailing byte with the connection options (encryption, compression) follows. It describes the
+            // original connection, never the replay one, so it is dropped here and written as 0.
             return new PacketLoginSuccess(id, name, properties, strictErrorHandling, sessionId);
         }
     }
@@ -85,6 +88,9 @@ public class PacketLoginSuccess {
             }
             if (packet.atLeast(ProtocolVersion.v26_2)) {
                 out.writeUUID(sessionId);
+            }
+            if (packet.atLeast(ExtraProtocolVersions.v26_4)) {
+                out.writeByte(0); // connection options
             }
         }
         return packet;

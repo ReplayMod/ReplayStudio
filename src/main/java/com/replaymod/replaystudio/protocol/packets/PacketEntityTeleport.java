@@ -18,6 +18,7 @@
  */
 package com.replaymod.replaystudio.protocol.packets;
 
+import com.replaymod.replaystudio.protocol.ExtraProtocolVersions;
 import com.replaymod.replaystudio.protocol.Packet;
 import com.replaymod.replaystudio.protocol.PacketType;
 import com.replaymod.replaystudio.protocol.PacketTypeRegistry;
@@ -47,6 +48,9 @@ public class PacketEntityTeleport {
                                 y = in.readDouble();
                                 z = in.readDouble();
                                 in.readVarInt(); // tickOffset
+                            }
+                            if (packet.atLeast(ExtraProtocolVersions.v26_4)) {
+                                in.readBoolean(); // startImmediately
                             }
                             break;
                         case 0: // Linear
@@ -95,6 +99,9 @@ public class PacketEntityTeleport {
                 }
                 out.writeFloat(location.getYaw());
                 out.writeFloat(location.getPitch());
+                if (packet.atLeast(ExtraProtocolVersions.v26_4)) {
+                    out.writeFloat(location.getYaw()); // head yaw
+                }
             } else {
                 SpawnEntity.writeXYZYaPi(packet, out, location);
             }
