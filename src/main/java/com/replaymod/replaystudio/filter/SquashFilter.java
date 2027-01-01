@@ -202,6 +202,10 @@ public class SquashFilter implements StreamFilter {
      */
     private long prevTimestamp;
 
+    public SquashFilter() {
+        this(null, null, null);
+    }
+
     public SquashFilter(Registries registries, String dimension, DimensionType dimensionType) {
         this.registries = registries != null ? registries : new Registries();
         this.dimension = dimension;
